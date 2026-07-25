@@ -17,6 +17,7 @@ from routers import (
     audit,
     report,
     users,
+    notification,
 )
 
 app = FastAPI(title="AssetFlow API", version="1.0.0")
@@ -49,6 +50,7 @@ app.include_router(maintenance.router)
 app.include_router(audit.router)
 app.include_router(report.router)
 app.include_router(users.router)
+app.include_router(notification.router)
 
 
 @app.get("/health")

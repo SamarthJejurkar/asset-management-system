@@ -6,12 +6,16 @@ via AssetLifecycleService.transition() in the same session as this
 row's own status update — one commit per operation, same pattern as
 Allocation/Booking.
 
-NOTE (flagged to Samarth, not silently worked around): maintenance can
-currently only be raised against an AVAILABLE asset, because
-AssetLifecycleService._ALLOWED_TRANSITIONS has no ALLOCATED ->
-UNDER_MAINTENANCE edge. See chat history for the Option A/B discussion —
-Option A (this) was chosen for now; revisit if the brief needs an
-allocated asset to go straight into maintenance.
+Maintenance can be raised against an AVAILABLE or ALLOCATED asset —
+see AssetLifecycleService for the ALLOCATED <-> UNDER_MAINTENANCE edge
+that makes this possible.
+
+NOTIFICATIONS: added via NotificationService.create(), which only
+db.add()s (no commit). For approve/resolve, this is called BEFORE
+lifecycle.transition() so it rides that method's internal commit. For
+reject/assign_technician/start_work, it's added before this service's
+own explicit commit. Either way, the notification and the state change
+land in the same transaction — never separately.
 """
 from __future__ import annotations
 
@@ -21,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from core.exceptions import ConflictException, NotFoundException, ValidationException
 from models.asset import Asset
-from models.enums import AssetStatusEnum, MaintenanceStatusEnum
+from models.enums import AssetStatusEnum, MaintenanceStatusEnum, NotificationTypeEnum
 from models.maintenance import MaintenanceRequest
 from models.user import User
 from repositories.maintenance_repository import MaintenanceRepository
@@ -32,6 +36,7 @@ from schemas.maintenance import (
     TechnicianAssignment,
 )
 from services.asset_lifecycle_service import AssetLifecycleService
+from services.notification_service import NotificationService
 
 import datetime as dt
 
@@ -53,10 +58,10 @@ class MaintenanceService:
         asset = self.db.get(Asset, payload.asset_id)
         if asset is None:
             raise NotFoundException(f"Asset {payload.asset_id} not found.")
-        if asset.status != AssetStatusEnum.AVAILABLE:
+        if asset.status not in (AssetStatusEnum.AVAILABLE, AssetStatusEnum.ALLOCATED):
             raise ValidationException(
                 f"Asset {asset.asset_tag} is '{asset.status.value}'. Maintenance can only be requested "
-                "for an AVAILABLE asset (return or resolve any active allocation/booking first)."
+                "for an AVAILABLE or currently ALLOCATED asset."
             )
 
         request = MaintenanceRequest(
@@ -82,6 +87,16 @@ class MaintenanceService:
         request.approved_at = dt.datetime.utcnow()
         request.status = MaintenanceStatusEnum.APPROVED
 
+        NotificationService.create(
+            self.db,
+            user_id=request.raised_by_id,
+            type=NotificationTypeEnum.MAINTENANCE,
+            title="Maintenance Request Approved",
+            message=f"Your maintenance request for asset #{request.asset_id} was approved.",
+            related_entity_type="maintenance_request",
+            related_entity_id=request.id,
+        )
+
         self.lifecycle.transition(
             asset_id=request.asset_id,
             to_status=AssetStatusEnum.UNDER_MAINTENANCE,
@@ -100,6 +115,17 @@ class MaintenanceService:
 
         request.status = MaintenanceStatusEnum.REJECTED
         request.rejection_reason = payload.rejection_reason
+
+        NotificationService.create(
+            self.db,
+            user_id=request.raised_by_id,
+            type=NotificationTypeEnum.MAINTENANCE,
+            title="Maintenance Request Rejected",
+            message=f"Your maintenance request for asset #{request.asset_id} was rejected: {payload.rejection_reason}",
+            related_entity_type="maintenance_request",
+            related_entity_id=request.id,
+        )
+
         self.db.commit()
         self.db.refresh(request)
         return request
@@ -113,6 +139,17 @@ class MaintenanceService:
         request.technician_name = payload.technician_name
         request.assigned_at = dt.datetime.utcnow()
         request.status = MaintenanceStatusEnum.TECHNICIAN_ASSIGNED
+
+        NotificationService.create(
+            self.db,
+            user_id=request.raised_by_id,
+            type=NotificationTypeEnum.MAINTENANCE,
+            title="Technician Assigned",
+            message=f"{payload.technician_name} was assigned to your maintenance request for asset #{request.asset_id}.",
+            related_entity_type="maintenance_request",
+            related_entity_id=request.id,
+        )
+
         self.db.commit()
         self.db.refresh(request)
         return request
@@ -138,6 +175,16 @@ class MaintenanceService:
         request.resolved_at = dt.datetime.utcnow()
         request.resolution_notes = payload.resolution_notes
         request.status = MaintenanceStatusEnum.RESOLVED
+
+        NotificationService.create(
+            self.db,
+            user_id=request.raised_by_id,
+            type=NotificationTypeEnum.MAINTENANCE,
+            title="Maintenance Resolved",
+            message=f"Your maintenance request for asset #{request.asset_id} has been resolved.",
+            related_entity_type="maintenance_request",
+            related_entity_id=request.id,
+        )
 
         self.lifecycle.transition(
             asset_id=request.asset_id,

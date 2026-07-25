@@ -4,6 +4,19 @@ transitions are validated and applied — no other service should ever
 write directly to Asset.status. Other modules (Allocation, Booking,
 Maintenance) call transition() to move an asset through its lifecycle
 as a side effect of their own workflow.
+
+ALLOCATED <-> UNDER_MAINTENANCE (added): lets an employee's own
+allocated device go into maintenance and come back to them afterward.
+The underlying AssetAllocation row is never touched by this service —
+it stays ACTIVE the whole time, so resolving back to ALLOCATED simply
+resumes the same allocation with no side effects needed.
+
+KNOWN GAP (flagged, not silently worked around): if a maintenance
+resolution instead sends an asset that was allocated into LOST /
+RETIRED / DISPOSED, the underlying AssetAllocation row is NOT
+automatically closed here — it will still show status=ACTIVE against
+an asset that's now gone. Closing/returning that allocation on a
+terminal resolution is a follow-up task, not handled by this service.
 """
 from sqlalchemy.orm import Session
 
@@ -21,10 +34,15 @@ _ALLOWED_TRANSITIONS: dict[AssetStatusEnum, set[AssetStatusEnum]] = {
         AssetStatusEnum.LOST,
         AssetStatusEnum.RETIRED,
     },
-    AssetStatusEnum.ALLOCATED: {AssetStatusEnum.AVAILABLE, AssetStatusEnum.LOST},
+    AssetStatusEnum.ALLOCATED: {
+        AssetStatusEnum.AVAILABLE,
+        AssetStatusEnum.LOST,
+        AssetStatusEnum.UNDER_MAINTENANCE,
+    },
     AssetStatusEnum.RESERVED: {AssetStatusEnum.AVAILABLE, AssetStatusEnum.ALLOCATED},
     AssetStatusEnum.UNDER_MAINTENANCE: {
         AssetStatusEnum.AVAILABLE,
+        AssetStatusEnum.ALLOCATED,
         AssetStatusEnum.LOST,
         AssetStatusEnum.RETIRED,
         AssetStatusEnum.DISPOSED,

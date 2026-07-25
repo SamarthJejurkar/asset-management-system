@@ -12,6 +12,7 @@ from models.enums import AssetStatusEnum, MaintenancePriorityEnum, MaintenanceSt
 # edges in AssetLifecycleService._ALLOWED_TRANSITIONS.
 _VALID_RESOLUTION_TARGETS = {
     AssetStatusEnum.AVAILABLE,
+    AssetStatusEnum.ALLOCATED,
     AssetStatusEnum.LOST,
     AssetStatusEnum.RETIRED,
     AssetStatusEnum.DISPOSED,
