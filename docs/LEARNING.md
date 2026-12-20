@@ -242,6 +242,7 @@ Knowing your project's weak points is a strength in an interview.
 - **Offset pagination** (`skip`/`limit`) gets slow on very large tables; keyset pagination scales better.
 - **Frontend** has no pages yet for Transfers and Notifications even though the API supports them.
 - An early Alembic migration named `check` is empty (left over from autogenerate).
+- The frontend's route guard only hides pages; the **backend** is what actually enforces roles. (That's correct design, but be ready to say so.)
 
 ---
 
@@ -346,7 +347,7 @@ cd ../frontend && npm ci && npm run dev   # http://localhost:5173
 
 Demo logins (password `Password@123`): `admin@assetflow.io`, `kabir.singh@assetflow.io` (asset manager), `priya.nair@assetflow.io` (department head), `raj.verma@assetflow.io` (employee).
 
-**Demo script (2 minutes):** log in as the asset manager → create a booking for a meeting room → open a second tab and try the same slot → show the 409 with the suggested slot → show `ex_no_overlapping_bookings` in `\d bookings` → run `pytest -k concurrent` and show eight threads producing one winner.
+**Demo script (2 minutes):** log in as the asset manager → show the Overview dashboard → on Booking, try Room A1 at the same time as the seeded "Design review" → the form shows the conflict and the next free slot → show `ex_no_overlapping_bookings` in `\d bookings` → run `pytest -k concurrent` and show eight threads producing one winner.
 
 ---
 

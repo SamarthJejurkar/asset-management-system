@@ -19,6 +19,14 @@ The business rules that are easy to get wrong under concurrency are enforced **i
 
 When two people book the same room at the same instant, exactly one succeeds. The other receives **HTTP 409 with the next free slot**. This is verified by tests that release eight threads at once.
 
+## Screenshots
+
+| Overview | Booking clash → 409 with next free slot |
+|---|---|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Booking conflict](docs/screenshots/booking-conflict.png) |
+| **Assets** | **Reports** |
+| ![Assets](docs/screenshots/assets.png) | ![Reports](docs/screenshots/reports.png) |
+
 ## Features
 
 - JWT authentication, bcrypt password hashing, four roles (admin, asset manager, department head, employee)
@@ -65,6 +73,7 @@ uvicorn app.main:app --reload
 
 cd ../frontend
 npm ci && npm run dev             # http://localhost:5173
+# For a deployed API, set VITE_API_URL (see frontend/.env.example)
 ```
 
 Demo accounts (password `Password@123`): `admin@assetflow.io`, `kabir.singh@assetflow.io` (asset manager), `priya.nair@assetflow.io` (department head), `raj.verma@assetflow.io` (employee).
