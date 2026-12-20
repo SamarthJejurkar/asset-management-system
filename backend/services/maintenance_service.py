@@ -84,7 +84,7 @@ class MaintenanceService:
         self._require_status(request, MaintenanceStatusEnum.PENDING)
 
         request.approved_by_id = actor.id
-        request.approved_at = dt.datetime.utcnow()
+        request.approved_at = dt.datetime.now(dt.timezone.utc)
         request.status = MaintenanceStatusEnum.APPROVED
 
         NotificationService.create(
@@ -137,7 +137,7 @@ class MaintenanceService:
         self._require_status(request, MaintenanceStatusEnum.APPROVED)
 
         request.technician_name = payload.technician_name
-        request.assigned_at = dt.datetime.utcnow()
+        request.assigned_at = dt.datetime.now(dt.timezone.utc)
         request.status = MaintenanceStatusEnum.TECHNICIAN_ASSIGNED
 
         NotificationService.create(
@@ -160,7 +160,7 @@ class MaintenanceService:
             raise NotFoundException(f"Maintenance request {request_id} not found.")
         self._require_status(request, MaintenanceStatusEnum.TECHNICIAN_ASSIGNED)
 
-        request.started_at = dt.datetime.utcnow()
+        request.started_at = dt.datetime.now(dt.timezone.utc)
         request.status = MaintenanceStatusEnum.IN_PROGRESS
         self.db.commit()
         self.db.refresh(request)
@@ -172,7 +172,7 @@ class MaintenanceService:
             raise NotFoundException(f"Maintenance request {request_id} not found.")
         self._require_status(request, MaintenanceStatusEnum.IN_PROGRESS)
 
-        request.resolved_at = dt.datetime.utcnow()
+        request.resolved_at = dt.datetime.now(dt.timezone.utc)
         request.resolution_notes = payload.resolution_notes
         request.status = MaintenanceStatusEnum.RESOLVED
 

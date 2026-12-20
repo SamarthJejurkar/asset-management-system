@@ -17,12 +17,14 @@ structural dependencies baked into the schema on purpose:
    get exactly one active allocation row - trying to seed two active
    allocations for the same asset will raise IntegrityError by design.
 
-Run with: python -m app.seed.seed_data
+Run from backend/ with: python -m seed.seed_data
+Demo login: any seeded email (e.g. admin@assetflow.io) with password "Password@123".
 """
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
+from core.security import hash_password
 from database.database import SessionLocal
 from models import (
     Asset,
@@ -44,6 +46,10 @@ from models.enums import (
     RoleEnum,
 )
 
+# Every demo account shares this password (bcrypt-hashed once at import).
+DEMO_PASSWORD = "Password@123"
+DEMO_PASSWORD_HASH = hash_password(DEMO_PASSWORD)
+
 
 def seed(session: Session) -> None:
     # --- Phase 1: departments, no head yet (breaks the circular dependency) ---
@@ -57,7 +63,7 @@ def seed(session: Session) -> None:
         employee_code="EMP-0001",
         full_name="Aditi Sharma",
         email="admin@assetflow.io",
-        password_hash="$2b$12$replace-with-real-bcrypt-hash",
+        password_hash=DEMO_PASSWORD_HASH,
         role=RoleEnum.ADMIN,
         status=ActiveStatusEnum.ACTIVE,
     )
@@ -65,7 +71,7 @@ def seed(session: Session) -> None:
         employee_code="EMP-0002",
         full_name="Priya Nair",
         email="priya.nair@assetflow.io",
-        password_hash="$2b$12$replace-with-real-bcrypt-hash",
+        password_hash=DEMO_PASSWORD_HASH,
         department_id=engineering.id,
         role=RoleEnum.DEPARTMENT_HEAD,
         status=ActiveStatusEnum.ACTIVE,
@@ -74,7 +80,7 @@ def seed(session: Session) -> None:
         employee_code="EMP-0003",
         full_name="Raj Verma",
         email="raj.verma@assetflow.io",
-        password_hash="$2b$12$replace-with-real-bcrypt-hash",
+        password_hash=DEMO_PASSWORD_HASH,
         department_id=engineering.id,
         role=RoleEnum.EMPLOYEE,
         status=ActiveStatusEnum.ACTIVE,
@@ -83,7 +89,7 @@ def seed(session: Session) -> None:
         employee_code="EMP-0004",
         full_name="Kabir Singh",
         email="kabir.singh@assetflow.io",
-        password_hash="$2b$12$replace-with-real-bcrypt-hash",
+        password_hash=DEMO_PASSWORD_HASH,
         department_id=operations.id,
         role=RoleEnum.ASSET_MANAGER,
         status=ActiveStatusEnum.ACTIVE,

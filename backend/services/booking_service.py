@@ -73,7 +73,7 @@ class BookingService:
             )
             raise ConflictException(
                 f"Asset {asset.asset_tag} is already booked for an overlapping time slot.",
-                detail=detail.model_dump(),
+                detail=detail.model_dump(mode="json"),
             )
 
         self.db.refresh(booking)
