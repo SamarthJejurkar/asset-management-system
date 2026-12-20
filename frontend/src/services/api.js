@@ -1,5 +1,5 @@
-// Base URL (matches your current FastAPI routes)
-const API_BASE = 'http://localhost:8000';
+// Set VITE_API_URL at build time for a deployed backend; defaults to local dev.
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/$/, '');
 
 // Core request helper
 async function request(endpoint, method = 'GET', body = undefined) {
@@ -17,6 +17,12 @@ async function request(endpoint, method = 'GET', body = undefined) {
   });
 
   const json = await response.json().catch(() => null);
+
+  // Expired or revoked token: clear the session and send the user to login.
+  if (response.status === 401 && endpoint !== 'auth/login') {
+    localStorage.removeItem('user');
+    window.location.assign('/login');
+  }
 
   if (!response.ok) {
     const err = new Error(json?.message || json?.detail || `Failed request: ${method} ${endpoint}`);
