@@ -2,7 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from sqlalchemy import text
+
+from core.config import settings
 from core.exceptions import AppException
+from database.database import engine
 from utils.response import error_envelope
 
 from routers import (
@@ -24,7 +28,7 @@ app = FastAPI(title="AssetFlow API", version="1.0.0")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # tighten before demo/prod
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -55,4 +59,16 @@ app.include_router(notification.router)
 
 @app.get("/health")
 def health_check():
+    """Liveness: the process is up."""
     return {"status": "ok"}
+
+
+@app.get("/health/ready")
+def readiness_check():
+    """Readiness: the process can actually reach PostgreSQL."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "unavailable", "database": "down"})
+    return {"status": "ok", "database": "up"}
