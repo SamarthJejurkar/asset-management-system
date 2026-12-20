@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { fetchEmployees, fetchDepartments, apiService } from '../services/api';
-import { UserCog, ArrowRight, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, ShieldCheck, X } from 'lucide-react';
 
 function cap(s) {
   return s ? s.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : '';

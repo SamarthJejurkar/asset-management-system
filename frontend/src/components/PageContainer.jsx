@@ -1,5 +1,4 @@
 // src/components/PageContainer.jsx
-import React from 'react';
 import { Loader2 } from 'lucide-react';
 
 export default function PageContainer({ title, description, children, loading }) {

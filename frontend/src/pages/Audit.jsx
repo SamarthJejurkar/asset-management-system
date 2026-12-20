@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageContainer from '../components/PageContainer';
 import { fetchDepartments, apiService } from '../services/api';
 import { Plus, X, UserPlus, PlayCircle, CheckSquare, Lock } from 'lucide-react';
@@ -168,6 +168,7 @@ function CycleItemsModal({ cycle, onClose, onCycleUpdated }) {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per mounted cycle
   useEffect(() => { load(); }, []);
 
   const markItem = async (itemId, verification_status) => {

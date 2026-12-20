@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import PageContainer from '../components/PageContainer';
 import { fetchAssets, fetchBookings, apiService } from '../services/api';
 import { Calendar, Plus, X } from 'lucide-react';

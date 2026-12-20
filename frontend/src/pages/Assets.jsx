@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchAssets, fetchCategories, fetchDepartments, apiService } from '../services/api';
 import { Search, Filter, MoreVertical, Loader2, X, History, Pencil, RefreshCw } from 'lucide-react';
 
