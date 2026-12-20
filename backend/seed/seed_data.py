@@ -52,6 +52,10 @@ DEMO_PASSWORD_HASH = hash_password(DEMO_PASSWORD)
 
 
 def seed(session: Session) -> None:
+    if session.query(User).filter_by(email="admin@assetflow.io").first():
+        print("Database already seeded; nothing to do.")
+        return
+
     # --- Phase 1: departments, no head yet (breaks the circular dependency) ---
     engineering = Department(name="Engineering", code="ENG", status=ActiveStatusEnum.ACTIVE)
     operations = Department(name="Operations", code="OPS", status=ActiveStatusEnum.ACTIVE)
@@ -166,7 +170,7 @@ def seed(session: Session) -> None:
     )
 
     # --- A booking on Room B2, to demonstrate the overlap window from the brief ---
-    start = datetime.now(timezone.utc).replace(hour=9, minute=0, second=0, microsecond=0)
+    start = (datetime.now(timezone.utc) + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
     session.add(
         Booking(
             asset_id=room_b2.id,
@@ -189,8 +193,90 @@ def seed(session: Session) -> None:
         )
     )
 
+    _seed_more(session, engineering, operations, electronics, furniture, rooms, asset_manager)
+
     session.commit()
     print("Seed complete.")
+
+
+def _seed_more(session, engineering, operations, electronics, furniture, rooms, asset_manager) -> None:
+    """A realistic amount of demo data, so the dashboard and reports have
+    something to show. Every ALLOCATED asset gets exactly one ACTIVE
+    allocation, as the partial unique index requires."""
+    people = []
+    for i, (name, dept) in enumerate([
+        ("Ananya Kulkarni", engineering), ("Rohan Mehta", engineering),
+        ("Sneha Patil", operations), ("Vikram Rao", operations), ("Meera Iyer", engineering),
+    ], start=5):
+        user = User(
+            employee_code=f"EMP-{i:04d}",
+            full_name=name,
+            email=name.lower().replace(" ", ".") + "@assetflow.io",
+            password_hash=DEMO_PASSWORD_HASH,
+            department_id=dept.id,
+            role=RoleEnum.EMPLOYEE,
+            status=ActiveStatusEnum.ACTIVE,
+        )
+        people.append(user)
+    session.add_all(people)
+    session.flush()
+
+    catalog = [
+        ("AF-0115", "Dell Latitude 5440", electronics, engineering, 1200, AssetStatusEnum.ALLOCATED),
+        ("AF-0116", "MacBook Pro 14", electronics, engineering, 2100, AssetStatusEnum.ALLOCATED),
+        ("AF-0117", "MacBook Pro 14", electronics, engineering, 2100, AssetStatusEnum.ALLOCATED),
+        ("AF-0118", "Lenovo ThinkPad T14", electronics, operations, 1100, AssetStatusEnum.ALLOCATED),
+        ("AF-0119", "Lenovo ThinkPad T14", electronics, operations, 1100, AssetStatusEnum.AVAILABLE),
+        ("AF-0120", "HP EliteBook 840", electronics, operations, 1050, AssetStatusEnum.AVAILABLE),
+        ("AF-0306", "Dell 27-inch Monitor", electronics, engineering, 250, AssetStatusEnum.ALLOCATED),
+        ("AF-0307", "LG 32-inch 4K Monitor", electronics, engineering, 420, AssetStatusEnum.AVAILABLE),
+        ("AF-0401", "Epson Projector EB-X51", electronics, None, 650, AssetStatusEnum.AVAILABLE),
+        ("AF-0501", "Ergonomic Chair", furniture, engineering, 300, AssetStatusEnum.AVAILABLE),
+        ("AF-0502", "Standing Desk", furniture, operations, 550, AssetStatusEnum.AVAILABLE),
+        ("AF-0108", "Dell Latitude 7420", electronics, engineering, 1300, AssetStatusEnum.RETIRED),
+    ]
+    assets = []
+    for i, (tag, name, cat, dept, cost, status) in enumerate(catalog):
+        assets.append(Asset(
+            asset_tag=tag, name=name, category_id=cat.id,
+            department_id=dept.id if dept else None,
+            serial_number=f"SN-{tag}",
+            acquisition_date=date(2021 + i % 5, 1 + i % 12, 10),
+            acquisition_cost=cost, condition=AssetConditionEnum.GOOD,
+            status=status, location="HQ", is_bookable=False,
+        ))
+    room_a1 = Asset(asset_tag="AF-0202", name="Room A1", category_id=rooms.id,
+                    acquisition_date=date(2024, 6, 1), condition=AssetConditionEnum.GOOD,
+                    status=AssetStatusEnum.AVAILABLE, location="Building A, Floor 1", is_bookable=True)
+    session.add_all(assets + [room_a1])
+    session.flush()
+
+    allocated = [a for a in assets if a.status == AssetStatusEnum.ALLOCATED]
+    now = datetime.now(timezone.utc)
+    for n, (asset, person) in enumerate(zip(allocated, people)):
+        session.add(AssetAllocation(
+            asset_id=asset.id, employee_id=person.id, allocated_by_id=asset_manager.id,
+            allocated_at=now - timedelta(days=10 * (n + 1)),
+            # one allocation is already past its return date, to populate "overdue"
+            expected_return_date=date.today() + (timedelta(days=-3) if n == 0 else timedelta(days=30 * (n + 1))),
+            status=AllocationStatusEnum.ACTIVE,
+        ))
+
+    tomorrow = (now + timedelta(days=1)).replace(minute=0, second=0, microsecond=0)
+    for hour, length, person, purpose in [(10, 1, people[0], "Design review"),
+                                         (13, 2, people[2], "Vendor demo"),
+                                         (16, 1, people[1], "1:1")]:
+        start = tomorrow.replace(hour=hour)
+        session.add(Booking(asset_id=room_a1.id, booked_by_id=person.id, start_time=start,
+                            end_time=start + timedelta(hours=length), status=BookingStatusEnum.UPCOMING,
+                            purpose=purpose))
+
+    projector = next(a for a in assets if a.asset_tag == "AF-0401")
+    session.add(MaintenanceRequest(
+        asset_id=projector.id, raised_by_id=people[3].id,
+        issue_description="Lamp dims after 20 minutes", priority=MaintenancePriorityEnum.HIGH,
+        status=MaintenanceStatusEnum.PENDING,
+    ))
 
 
 if __name__ == "__main__":
