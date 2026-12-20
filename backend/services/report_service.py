@@ -3,7 +3,7 @@
 Pure read/aggregation — no repo writes exist for this feature and none
 should be added here.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,13 @@ from schemas.report import (
     MostUsedAsset,
     ReportSummary,
 )
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Normalize a datetime to timezone-aware UTC (naive values are taken as UTC)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 class ReportService:
@@ -52,18 +59,14 @@ class ReportService:
     def idle_assets(self, min_days_idle: int = 30, limit: int = 10) -> list[IdleAsset]:
         assets = self.repo.available_assets()
         last_activity = self.repo.last_activity_per_asset()
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
 
         results = []
         for asset in assets:
             last_seen = last_activity.get(asset.id, asset.created_at)
             if last_seen is None:
                 continue
-            # last_seen may be naive or aware depending on the column;
-            # normalize to naive UTC for a simple subtraction.
-            if last_seen.tzinfo is not None:
-                last_seen = last_seen.replace(tzinfo=None)
-            days_idle = (now - last_seen).days
+            days_idle = (now - _as_utc(last_seen)).days
             if days_idle >= min_days_idle:
                 results.append(
                     IdleAsset(
@@ -79,13 +82,11 @@ class ReportService:
 
     def maintenance_due(self, limit: int = 10) -> list[MaintenanceDueAsset]:
         requests = self.repo.open_maintenance_requests()
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         result = []
         for req in requests[:limit]:
             created = req.created_at
-            if created and created.tzinfo is not None:
-                created = created.replace(tzinfo=None)
-            days_open = (now - created).days if created else 0
+            days_open = (now - _as_utc(created)).days if created else 0
             result.append(
                 MaintenanceDueAsset(
                     asset_id=req.asset_id,
@@ -100,7 +101,7 @@ class ReportService:
 
     def aging_assets(self, years: int = 4, limit: int = 10) -> list[AgingAsset]:
         assets = self.repo.aging_assets(years)
-        today = datetime.utcnow().date()
+        today = datetime.now(timezone.utc).date()
         result = []
         for asset in assets[:limit]:
             age_years = round((today - asset.acquisition_date).days / 365, 1)

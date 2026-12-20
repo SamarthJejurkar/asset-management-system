@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchAssets, fetchCategories, fetchDepartments, apiService } from '../services/api';
 import { Search, Filter, MoreVertical, Loader2, X, History, Pencil, RefreshCw } from 'lucide-react';
 
@@ -414,9 +414,12 @@ export default function Assets() {
     const styles = {
       AVAILABLE: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
       ALLOCATED: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+      RESERVED: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-400',
       UNDER_MAINTENANCE: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
+      LOST: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400',
     };
-    return styles[status] || 'bg-surface-100 text-surface-600 dark:bg-surface-700 dark:text-surface-300';
+    // The API sends lowercase values ("available"); match case-insensitively.
+    return styles[status?.toUpperCase()] || 'bg-surface-100 text-surface-600 dark:bg-surface-700 dark:text-surface-300';
   };
 
   const replaceAsset = (updated) => {

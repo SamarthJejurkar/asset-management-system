@@ -7,7 +7,7 @@ are written atomically: the old one closed, the new one opened.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Sequence
 
 from sqlalchemy.orm import Session
@@ -83,7 +83,7 @@ class TransferService:
                 f"Transfer must be in REQUESTED state for dept-head approval (currently '{transfer.status.value}')."
             )
         transfer.dept_head_approved_by_id = actor.id
-        transfer.dept_head_approved_at = datetime.utcnow()
+        transfer.dept_head_approved_at = datetime.now(timezone.utc)
         transfer.status = TransferStatusEnum.DEPT_HEAD_APPROVED
         self.db.commit()
         self.db.refresh(transfer)
@@ -97,7 +97,7 @@ class TransferService:
                 f"(currently '{transfer.status.value}')."
             )
         transfer.asset_manager_approved_by_id = actor.id
-        transfer.asset_manager_approved_at = datetime.utcnow()
+        transfer.asset_manager_approved_at = datetime.now(timezone.utc)
         transfer.status = TransferStatusEnum.ASSET_MANAGER_APPROVED
 
         self._complete_transfer(transfer, actor)
@@ -115,7 +115,7 @@ class TransferService:
             )
 
         old_allocation.status = AllocationStatusEnum.RETURNED
-        old_allocation.returned_at = datetime.utcnow()
+        old_allocation.returned_at = datetime.now(timezone.utc)
         old_allocation.return_notes = f"Closed by transfer request #{transfer.id}."
 
         new_allocation = AssetAllocation(
@@ -123,7 +123,7 @@ class TransferService:
             employee_id=transfer.requested_to_employee_id,
             department_id=transfer.requested_to_department_id,
             allocated_by_id=actor.id,
-            allocated_at=datetime.utcnow(),
+            allocated_at=datetime.now(timezone.utc),
             expected_return_date=old_allocation.expected_return_date,
             status=AllocationStatusEnum.ACTIVE,
         )
@@ -131,7 +131,7 @@ class TransferService:
         self.db.flush()
 
         transfer.status = TransferStatusEnum.COMPLETED
-        transfer.completed_at = datetime.utcnow()
+        transfer.completed_at = datetime.now(timezone.utc)
 
     def reject(self, transfer_id: int, payload: TransferRejection, actor: User) -> AssetTransferRequest:
         transfer = self._get_open_transfer(transfer_id)

@@ -116,7 +116,7 @@ class AuditService:
         item.verification_status = payload.verification_status
         item.notes = payload.notes
         item.verified_by_id = actor.id
-        item.verified_at = dt.datetime.utcnow()
+        item.verified_at = dt.datetime.now(dt.timezone.utc)
         self.db.commit()
         self.db.refresh(item)
         return item
@@ -147,7 +147,7 @@ class AuditService:
                 failed.append({"asset_id": item.asset_id, "reason": exc.message})
 
         cycle.status = AuditCycleStatusEnum.CLOSED
-        cycle.closed_at = dt.datetime.utcnow()
+        cycle.closed_at = dt.datetime.now(dt.timezone.utc)
         self.db.commit()
         self.db.refresh(cycle)
 

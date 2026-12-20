@@ -5,7 +5,7 @@ flush()es and lets IntegrityError surface to the service.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Sequence
 
 from sqlalchemy import select
@@ -64,7 +64,7 @@ class BookingRepository:
 
     def cancel(self, booking: Booking, reason: str) -> Booking:
         booking.status = BookingStatusEnum.CANCELLED
-        booking.cancelled_at = datetime.utcnow()
+        booking.cancelled_at = datetime.now(timezone.utc)
         booking.cancellation_reason = reason
         self.db.flush()
         return booking

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchDepartments, fetchEmployees, apiService } from '../services/api';
 import { Plus, X, UserCheck, Power } from 'lucide-react';
 

@@ -4,7 +4,7 @@ No writes here, ever — this whole feature is read-only aggregation
 over existing tables (Asset, MaintenanceRequest, Booking,
 AssetAllocation, Department). No new table required.
 """
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
@@ -41,7 +41,7 @@ class ReportRepository:
 
     # --- Screen 9: "Maintenance Frequency" line chart ---
     def maintenance_frequency(self, months: int = 6):
-        cutoff = datetime.utcnow() - timedelta(days=30 * months)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=30 * months)
         rows = self.db.execute(
             select(
                 func.to_char(MaintenanceRequest.created_at, "YYYY-MM"),
@@ -55,7 +55,7 @@ class ReportRepository:
 
     # --- Screen 9: "Most used assets" ---
     def most_used_assets(self, limit: int = 5, days: int = 30):
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
         rows = self.db.execute(
             select(
                 Asset.id,
@@ -114,7 +114,7 @@ class ReportRepository:
 
     # --- Screen 9: "...nearing retirement" ---
     def aging_assets(self, years: int = 4):
-        cutoff = datetime.utcnow().date() - timedelta(days=365 * years)
+        cutoff = datetime.now(timezone.utc).date() - timedelta(days=365 * years)
         return list(
             self.db.scalars(
                 select(Asset).where(

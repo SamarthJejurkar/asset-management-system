@@ -11,18 +11,24 @@ The underlying AssetAllocation row is never touched by this service —
 it stays ACTIVE the whole time, so resolving back to ALLOCATED simply
 resumes the same allocation with no side effects needed.
 
-KNOWN GAP (flagged, not silently worked around): if a maintenance
-resolution instead sends an asset that was allocated into LOST /
-RETIRED / DISPOSED, the underlying AssetAllocation row is NOT
-automatically closed here — it will still show status=ACTIVE against
-an asset that's now gone. Closing/returning that allocation on a
-terminal resolution is a follow-up task, not handled by this service.
+TERMINAL STATES CLOSE THE ALLOCATION: if an asset that still has an
+ACTIVE allocation moves to LOST / RETIRED / DISPOSED (for example a
+maintenance resolution that writes the device off), the allocation is
+closed in the same transaction. Otherwise the table would show an ACTIVE
+allocation against an asset that no longer exists, and the partial
+unique index would keep blocking it.
 """
 from sqlalchemy.orm import Session
 
+from datetime import datetime, timezone
+
+from repositories.allocation_repository import AllocationRepository
 from repositories.asset_repository import AssetRepository
-from models.enums import AssetStatusEnum
+from models.enums import AllocationStatusEnum, AssetStatusEnum
 from core.exceptions import ValidationException, NotFoundException
+
+# Writing an asset off ends whoever was holding it.
+_WRITE_OFF_STATES = {AssetStatusEnum.LOST, AssetStatusEnum.RETIRED, AssetStatusEnum.DISPOSED}
 
 # Explicit transition table — the single source of truth for what's legal.
 # DISPOSED has no outgoing edges: fully terminal.
@@ -65,6 +71,13 @@ class AssetLifecycleService:
 
         from_status = asset.status
         self._validate_transition(from_status, to_status)
+
+        if to_status in _WRITE_OFF_STATES:
+            active = AllocationRepository(self.db).get_active_for_asset(asset.id)
+            if active is not None:
+                active.status = AllocationStatusEnum.RETURNED
+                active.returned_at = datetime.now(timezone.utc)
+                active.return_notes = f"Closed automatically: asset marked {to_status.value}."
 
         asset.status = to_status
         self.repo.add_status_history(

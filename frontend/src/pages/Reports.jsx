@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { reportService } from '../services/api';
 import PageContainer from '../components/PageContainer';
 import { Download } from 'lucide-react';

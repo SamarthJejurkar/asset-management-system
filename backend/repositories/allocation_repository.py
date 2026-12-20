@@ -6,7 +6,7 @@ that knows how to turn it into a meaningful conflict response.
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional, Sequence
 
 from sqlalchemy import select
@@ -87,7 +87,7 @@ class AllocationRepository:
         return_notes: Optional[str],
     ) -> AssetAllocation:
         allocation.status = AllocationStatusEnum.RETURNED
-        allocation.returned_at = datetime.utcnow()
+        allocation.returned_at = datetime.now(timezone.utc)
         allocation.return_condition = return_condition
         allocation.return_notes = return_notes
         self.db.flush()
